@@ -1,0 +1,177 @@
+import streamlit as st
+import random
+import time
+
+# ---------------- BASIC CONFIG ----------------
+st.set_page_config(
+    page_title="Human or AI? PRO",
+    page_icon="🤖",
+    layout="centered"
+)
+
+st.markdown("<h1 style='text-align: center;'>🤖 Human or AI? – PRO Edition</h1>", unsafe_allow_html=True)
+st.write("<p style='text-align: center;'>Guess who wrote the line: a Human or an AI model.</p>", unsafe_allow_html=True)
+st.markdown("---")
+
+# ---------------- DATA ----------------
+
+STATEMENTS = [
+    # text, answer, difficulty
+    ("Sometimes I feel like technology is moving faster than our ability to understand it.", "Human", "Easy"),
+    ("Artificial intelligence enables scalable optimization of frameworks for future-driven cognitive models.", "AI", "Easy"),
+    ("لو تعرف قديش الذكاء الاصطناعي بخوّف، خصوصًا لما يكتب كلام مضبوط بدون ما ينام ولا يزهق.", "Human", "Easy"),
+    ("The future is not written in code; it is generated, optimized, and versioned.", "AI", "Easy"),
+    ("أنا مش ضد التكنولوجيا، بس بخاف يوم أصحى ألاقيها بتفهمني أكثر من نفسي.", "Human", "Easy"),
+
+    ("Human cognition is merely a transitional substrate toward post-biological intelligence.", "AI", "Medium"),
+    ("أنا بكتب البرمجة كأني بحكي مع صاحبتي، كل سطر له مزاج!", "Human", "Medium"),
+    ("Emotions are datasets we haven't fully decoded yet.", "AI", "Medium"),
+    ("إذا الروبوتات صارت تفهم النكات، وقتها بلش الخطر الحقيقي.", "Human", "Medium"),
+    ("The universe is a neural network and consciousness is just backpropagation.", "AI", "Medium"),
+
+    ("I sometimes wonder if algorithms dream of patterns we can’t perceive.", "Human", "Medium"),
+    ("The synergistic alignment of temporal embeddings enables autonomous reasoning beyond linguistic constraints.", "AI", "Hard"),
+    ("لو الذكاء الاصطناعي قدر يجاوب على أسئلتي الوجودية، يعني خلص، صار صديقي الجديد.", "Human", "Medium"),
+    ("Language is simply compression — meaning squeezed into symbols.", "AI", "Hard"),
+    ("الآلة ما بتتعب... وهذا السبب اللي بيخليني أنا أتعب منها.", "Human", "Medium"),
+
+    ("Entropy isn’t chaos; it's an invitation for intelligence to reorganize reality.", "AI", "Hard"),
+    ("أحيانًا بحس حياتي مثل كود ناقص سيمي كولون.", "Human", "Medium"),
+    ("To understand intelligence, remove the observer — and what remains is patterns learning patterns.", "AI", "Hard"),
+    ("لو يوم من الأيام صار الذكاء الاصطناعي يزعل مني، كيف بدي أعتذرله؟", "Human", "Medium"),
+    ("Predictive models are simply mirrors trained on tomorrow’s shadows.", "AI", "Hard"),
+]
+
+# ---------------- SESSION STATE INIT ----------------
+
+if "quiz_questions" not in st.session_state:
+    st.session_state.quiz_questions = []
+if "answers" not in st.session_state:
+    st.session_state.answers = {}
+if "submitted" not in st.session_state:
+    st.session_state.submitted = False
+if "leaderboard" not in st.session_state:
+    st.session_state.leaderboard = []  # list of dicts: {"name": ..., "score": ..., "total": ...}
+
+# ---------------- SIDEBAR CONTROLS ----------------
+
+with st.sidebar:
+    st.markdown("### 🎮 Game Settings")
+    player_name = st.text_input("Player name (optional):", value="", placeholder="Type your name...")
+    difficulty = st.selectbox("Difficulty level:", ["Mixed", "Easy", "Medium", "Hard"])
+    num_questions = st.selectbox("Number of questions:", [5, 10, 15, 20])
+
+    def start_quiz():
+        # Filter by difficulty
+        if difficulty == "Mixed":
+            filtered = STATEMENTS
+        else:
+            filtered = [s for s in STATEMENTS if s[2] == difficulty]
+
+        # Handle case where requested questions > available
+        n = min(num_questions, len(filtered))
+        selected = random.sample(filtered, n)
+
+        st.session_state.quiz_questions = selected
+        st.session_state.answers = {}
+        st.session_state.submitted = False
+
+    if st.button("🚀 Start / Restart Quiz"):
+        start_quiz()
+        st.experimental_rerun()
+
+# ---------------- MAIN GAME ----------------
+
+if not st.session_state.quiz_questions:
+    st.info("Use the sidebar to start the quiz. Choose difficulty and number of questions, then click **Start / Restart Quiz**.")
+else:
+    st.markdown("### 🧠 Guess: Human or AI?")
+    st.write("Select your guess for each statement, then click **Submit Answers** at the bottom.")
+
+    # Show questions with radio buttons
+    for idx, (text, correct, level) in enumerate(st.session_state.quiz_questions):
+        key = f"q_{idx}"
+        st.markdown(f"**Q{idx+1}.** {text}")
+        # default value remains whatever selected before
+        choice = st.radio(
+            " ",
+            ["Human", "AI"],
+            key=key,
+            label_visibility="collapsed",
+        )
+        st.session_state.answers[key] = choice
+        st.caption(f"Difficulty: {level}")
+        st.markdown("---")
+
+    # Submit button
+    if st.button("✅ Submit Answers"):
+        total = len(st.session_state.quiz_questions)
+        score = 0
+        detailed_results = []
+
+        for idx, (text, correct, level) in enumerate(st.session_state.quiz_questions):
+            key = f"q_{idx}"
+            user_answer = st.session_state.answers.get(key, None)
+            is_correct = (user_answer == correct)
+            if is_correct:
+                score += 1
+            detailed_results.append({
+                "text": text,
+                "correct": correct,
+                "user": user_answer,
+                "level": level,
+                "is_correct": is_correct
+            })
+
+        st.session_state.submitted = True
+
+        # Save to leaderboard
+        display_name = player_name.strip() if player_name.strip() else "Anonymous"
+        st.session_state.leaderboard.append({
+            "name": display_name,
+            "score": score,
+            "total": total,
+            "timestamp": time.time()
+        })
+
+        # --------- FEEDBACK AREA ----------
+        st.markdown("## 📊 Results")
+        st.subheader(f"Your Score: **{score} / {total}**")
+
+        if score == total:
+            st.success("🎉 Perfect! You are officially an AI Detector Master!")
+        elif score >= total * 0.75:
+            st.success("🧠 Excellent! You can spot AI like a pro.")
+        elif score >= total * 0.5:
+            st.info("🙂 Nice! You have a good intuition — keep training it.")
+        else:
+            st.warning("😅 AI tricked you this time. Try again with a different difficulty!")
+
+        with st.expander("🔍 Show detailed feedback"):
+            for i, result in enumerate(detailed_results, start=1):
+                icon = "✅" if result["is_correct"] else "❌"
+                st.markdown(f"**Q{i}. {icon}** {result['text']}")
+                st.write(f"- Your answer: **{result['user']}**")
+                st.write(f"- Correct answer: **{result['correct']}**")
+                st.write(f"- Difficulty: {result['level']}")
+                st.markdown("---")
+
+# ---------------- LEADERBOARD ----------------
+
+st.markdown("## 🏆 Leaderboard (this session only)")
+if not st.session_state.leaderboard:
+    st.caption("No games played yet. Be the first to appear here!")
+else:
+    # Sort: highest score first, if tie, latest attempt appears first
+    sorted_board = sorted(
+        st.session_state.leaderboard,
+        key=lambda x: (x["score"], -x["timestamp"]),
+        reverse=True
+    )
+
+    # Show top 10
+    for i, entry in enumerate(sorted_board[:10], start=1):
+        name = entry["name"]
+        score = entry["score"]
+        total = entry["total"]
+        st.write(f"**{i}. {name}** — {score} / {total}")
